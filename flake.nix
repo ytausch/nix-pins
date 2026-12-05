@@ -43,7 +43,7 @@
 
       # Inputs pinned to their newest cooled-down release instead of the
       # newest cooled-down commit on their branch.
-      releaseInputs = [ ];
+      releaseInputs = [ "disko" ];
     in
     {
       packages = forAllSystems (pkgs: {

@@ -8,6 +8,7 @@ anything that follows these pins.
 
 | Input                     | Upstream                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------- |
+| `deploy-rs`               | [serokell/deploy-rs](https://github.com/serokell/deploy-rs)                           |
 | `disko`                   | [nix-community/disko](https://github.com/nix-community/disko) (releases)              |
 | `pyproject-build-systems` | [pyproject-nix/build-system-pkgs](https://github.com/pyproject-nix/build-system-pkgs) |
 | `pyproject-nix`           | [pyproject-nix/pyproject.nix](https://github.com/pyproject-nix/pyproject.nix)         |

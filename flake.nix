@@ -40,6 +40,10 @@
         "aarch64-darwin"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+      # Inputs pinned to their newest cooled-down release instead of the
+      # newest cooled-down commit on their branch.
+      releaseInputs = [ ];
     in
     {
       packages = forAllSystems (pkgs: {
@@ -52,7 +56,10 @@
             pkgs.gh
             pkgs.jq
           ];
-          runtimeEnv.SELECT_JQ = "${./update/select.jq}";
+          runtimeEnv = {
+            SELECT_JQ = "${./update/select.jq}";
+            RELEASE_INPUTS = toString releaseInputs;
+          };
           text = builtins.readFile ./update/update.sh;
         };
       });

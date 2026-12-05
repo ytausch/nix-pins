@@ -21,6 +21,11 @@ anything that follows these pins.
   ([repository activity API](https://docs.github.com/en/rest/repos/repos#list-repository-activities)).
 - **Only forward.** A pin only moves to a commit that is still on its branch and descends from
   the current pin.
+- **Releases instead of the branch tip.** An input listed in `releaseInputs` in
+  [`flake.nix`](flake.nix) is pinned to the newest release whose commit has been on the branch
+  for the cooldown. All releases are considered, not only the latest, so a project that releases
+  more often than every 7 days still moves forward. GitHub keeps no history for tags, so a
+  release tagged on a commit that never reached the branch can't be aged and is ignored.
 - **Daily.** [`update.yml`](.github/workflows/update.yml) runs `nix run .#update` every morning
   and commits the new lock file to `main`.
 - **Urgent updates.** Run the workflow manually with a cooldown of 0, optionally for selected

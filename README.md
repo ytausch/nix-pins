@@ -25,7 +25,8 @@ anything that follows these pins.
   [`flake.nix`](flake.nix) is pinned to the newest release whose commit has been on the branch
   for the cooldown. All releases are considered, not only the latest, so a project that releases
   more often than every 7 days still moves forward. GitHub keeps no history for tags, so a
-  release tagged on a commit that never reached the branch can't be aged and is ignored.
+  release tagged on a commit that never reached the branch can't be aged. It is skipped, with a
+  warning on the workflow run, and has to be pinned by hand.
 - **Daily.** [`update.yml`](.github/workflows/update.yml) runs `nix run .#update` every morning
   and commits the new lock file to `main`.
 - **Urgent updates.** Run the workflow manually with a cooldown of 0, optionally for selected

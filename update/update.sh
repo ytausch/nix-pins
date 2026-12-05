@@ -42,6 +42,15 @@ follows_releases() {
   return 1
 }
 
+# A message that stands out on the workflow run's page, not only in its log.
+warn() {
+  if [[ -n ${GITHUB_ACTIONS:-} ]]; then
+    echo "::warning title=nix-pins::$1" >&2
+  else
+    echo "warning: $1" >&2
+  fi
+}
+
 # Whether commit $2 equals or descends from commit $1.
 is_ancestor() {
   local status
@@ -53,7 +62,8 @@ is_ancestor() {
 # "<commit> <tag>", or nothing. Every release is considered, not only the
 # latest: otherwise a project that releases more often than the cooldown is
 # long would never have a release old enough. A release tagged on a commit
-# that never reached the branch has no push time to go by, and is ignored.
+# that never reached the branch has no push time to go by; it is skipped with
+# a warning, because it is newer than whatever gets pinned instead.
 newest_release() {
   local tags tag commit status
   # Fail rather than skip a release when the API does: errexit doesn't reach
@@ -68,7 +78,7 @@ newest_release() {
       echo "$commit $tag"
       return
       ;;
-    diverged) echo "$name: release $tag is not on $branch, ignoring" >&2 ;;
+    diverged) warn "$name: release $tag is not on $branch, so it can't be pinned automatically" ;;
     esac
   done
 }

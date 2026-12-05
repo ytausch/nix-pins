@@ -11,6 +11,7 @@ anything that follows these pins.
 | `pyproject-nix`           | [pyproject-nix/pyproject.nix](https://github.com/pyproject-nix/pyproject.nix)         |
 | `uv2nix`                  | [pyproject-nix/uv2nix](https://github.com/pyproject-nix/uv2nix)                       |
 | `pyproject-build-systems` | [pyproject-nix/build-system-pkgs](https://github.com/pyproject-nix/build-system-pkgs) |
+| `disko`                   | [nix-community/disko](https://github.com/nix-community/disko)                         |
 
 ## How the cooldown works
 

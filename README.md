@@ -8,11 +8,11 @@ anything that follows these pins.
 
 | Input                     | Upstream                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------- |
-| `pyproject-nix`           | [pyproject-nix/pyproject.nix](https://github.com/pyproject-nix/pyproject.nix)         |
-| `uv2nix`                  | [pyproject-nix/uv2nix](https://github.com/pyproject-nix/uv2nix)                       |
-| `pyproject-build-systems` | [pyproject-nix/build-system-pkgs](https://github.com/pyproject-nix/build-system-pkgs) |
 | `disko`                   | [nix-community/disko](https://github.com/nix-community/disko)                         |
+| `pyproject-build-systems` | [pyproject-nix/build-system-pkgs](https://github.com/pyproject-nix/build-system-pkgs) |
+| `pyproject-nix`           | [pyproject-nix/pyproject.nix](https://github.com/pyproject-nix/pyproject.nix)         |
 | `sops-nix`                | [Mic92/sops-nix](https://github.com/Mic92/sops-nix)                                   |
+| `uv2nix`                  | [pyproject-nix/uv2nix](https://github.com/pyproject-nix/uv2nix)                       |
 
 ## How the cooldown works
 

@@ -9,8 +9,8 @@ on:
         description: Minimum age of a push in days (0 for an urgent update)
         type: number
         default: 7
-      inputs:
-        description: Inputs to update, space-separated (empty for all)
+      pins:
+        description: Pins (directories in pins/) to update, space-separated (empty for all)
         type: string
         default: ""
 
@@ -60,17 +60,17 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           COOLDOWN_DAYS: ${{ inputs.cooldown-days }}
-          INPUTS: ${{ inputs.inputs }}
+          PINS: ${{ inputs.pins }}
         run: |
-          read -ra inputs <<<"$INPUTS"
-          SUMMARY_FILE="$RUNNER_TEMP/summary.md" nix run .#update -- "${inputs[@]}"
+          read -ra pins <<<"$PINS"
+          SUMMARY_FILE="$RUNNER_TEMP/summary.md" nix run .#update -- "${pins[@]}"
 
       - name: Commit and push
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
-          if git diff --quiet flake.lock; then
+          if git diff --quiet -- pins; then
             echo "Nothing to update"
             exit 0
           fi
@@ -81,7 +81,7 @@ jobs:
           bot_id=$(gh api "users/$bot" --jq .id)
           git config user.name "$bot"
           git config user.email "$bot_id+$bot@users.noreply.github.com"
-          { echo "Update pins"; echo; cat "$summary"; } | git commit -F - flake.lock
+          { echo "Update pins"; echo; cat "$summary"; } | git commit -F - -- pins
           git push
 
       - name: Report success

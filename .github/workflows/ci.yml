@@ -28,7 +28,16 @@ jobs:
         run: nix flake check --print-build-logs
 
       - name: Formatting
-        run: nix fmt -- --check flake.nix update/*.nix
+        run: nix fmt -- --check flake.nix update/*.nix pins/*/flake.nix
+
+      # Each pin's lock file matches its flake.nix, and its re-exported outputs
+      # evaluate.
+      - name: Pins
+        run: |
+          for dir in pins/*/; do
+            nix flake metadata --no-update-lock-file "./$dir" >/dev/null
+            nix eval --no-update-lock-file --json "./$dir#." --apply builtins.attrNames
+          done
 
       # Linters from the flake's pinned nixpkgs, not the registry's.
       - name: Lint workflows

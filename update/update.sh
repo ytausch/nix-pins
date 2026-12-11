@@ -2,7 +2,10 @@
 # least COOLDOWN_DAYS ago, and only ever forward. Inputs listed in
 # RELEASE_INPUTS stop at the newest release up to that commit instead.
 #
-# Usage: update [INPUT...]   (default: every GitHub input except nixpkgs)
+# Every directory in pins/ is one pin: a flake whose GitHub inputs (except
+# nixpkgs) move forward together. Run from the repository root.
+#
+# Usage: update [PIN...]   (default: every pin in pins/)
 #
 # Environment:
 #   COOLDOWN_DAYS  minimum age of a push in days (default 7, 0 for urgent updates)
@@ -16,7 +19,7 @@ cooldown_days=${COOLDOWN_DAYS:-7}
 cutoff=$(date -u -d "-${cooldown_days} days" +%Y-%m-%dT%H:%M:%SZ)
 
 # Direct inputs from GitHub that follow a branch. nixpkgs is excluded: it only
-# exists so that the pinned flakes share one, and consumers replace it.
+# exists so that the pinned flakes have one to follow, and consumers replace it.
 # shellcheck disable=SC2016 # $nodes is a jq variable, not a shell one
 pinnable='
   .nodes as $nodes
@@ -27,9 +30,13 @@ pinnable='
   | .key'
 
 if (($# > 0)); then
-  names=("$@")
+  pins=("$@")
 else
-  mapfile -t names < <(jq -r "$pinnable" flake.lock)
+  pins=()
+  for dir in pins/*/; do
+    dir=${dir%/}
+    pins+=("${dir#pins/}")
+  done
 fi
 
 read -ra release_inputs <<<"${RELEASE_INPUTS:-}"
@@ -78,71 +85,78 @@ newest_release() {
       echo "$commit $tag"
       return
       ;;
-    diverged) warn "$name: release $tag is not on $branch, so it can't be pinned automatically" ;;
+    diverged) warn "$label: release $tag is not on $branch, so it can't be pinned automatically" ;;
     esac
   done
 }
 
 echo "Cooldown: $cooldown_days days (pushes at or before $cutoff)" >&2
 changes=()
-for name in "${names[@]}"; do
-  node=$(jq -r --arg name "$name" '.nodes.root.inputs[$name] // empty' flake.lock)
-  if [[ -z $node ]] || ! jq -e --arg name "$name" "[$pinnable] | index(\$name)" flake.lock >/dev/null; then
-    echo "$name: not a pinnable input" >&2
+for pin in "${pins[@]}"; do
+  lock="pins/$pin/flake.lock"
+  if [[ ! -f $lock ]]; then
+    echo "$pin: no such pin" >&2
     exit 1
   fi
-  repo=$(jq -r --arg node "$node" '.nodes[$node].original | "\(.owner)/\(.repo)"' flake.lock)
-  branch=$(jq -r --arg node "$node" '.nodes[$node].original.ref // empty' flake.lock)
-  locked=$(jq -r --arg node "$node" '.nodes[$node].locked.rev' flake.lock)
-  if [[ -z $branch ]]; then
-    branch=$(gh api "repos/$repo" --jq .default_branch)
-  fi
+  mapfile -t names < <(jq -r "$pinnable" "$lock")
+  for name in "${names[@]}"; do
+    # Names the input by its pin, and by itself only if they differ.
+    label=$pin
+    [[ $name == "$pin" ]] || label="$pin/$name"
+    node=$(jq -r --arg name "$name" '.nodes.root.inputs[$name]' "$lock")
+    repo=$(jq -r --arg node "$node" '.nodes[$node].original | "\(.owner)/\(.repo)"' "$lock")
+    branch=$(jq -r --arg node "$node" '.nodes[$node].original.ref // empty' "$lock")
+    locked=$(jq -r --arg node "$node" '.nodes[$node].locked.rev' "$lock")
+    if [[ -z $branch ]]; then
+      branch=$(gh api "repos/$repo" --jq .default_branch)
+    fi
 
-  found=$(gh api --paginate --slurp "repos/$repo/activity?ref=refs/heads/$branch&per_page=100" |
-    jq -r --arg cutoff "$cutoff" -f "$SELECT_JQ")
-  if [[ -z $found ]]; then
-    echo "$name: no push to $branch before the cutoff" >&2
-    continue
-  fi
-  read -r rev pushed_at <<<"$found"
-  what="pushed to $branch $pushed_at"
-
-  if ! follows_releases "$name" && [[ $rev == "$locked" ]]; then
-    echo "$name: up to date" >&2
-    continue
-  fi
-  # A force push may have removed the commit from the branch since.
-  if ! is_ancestor "$rev" "$branch"; then
-    echo "$name: ${rev:0:9} is no longer on $branch, skipping" >&2
-    continue
-  fi
-  if follows_releases "$name"; then
-    # A release counts once its commit has been on the branch for the
-    # cooldown, i.e. is part of the push found above. GitHub records no
-    # history for tags, so the age of the tag itself can't be checked.
-    release=$(newest_release "$rev")
-    if [[ -z $release ]]; then
-      echo "$name: no release on $branch before the cutoff" >&2
+    found=$(gh api --paginate --slurp "repos/$repo/activity?ref=refs/heads/$branch&per_page=100" |
+      jq -r --arg cutoff "$cutoff" -f "$SELECT_JQ")
+    if [[ -z $found ]]; then
+      echo "$label: no push to $branch before the cutoff" >&2
       continue
     fi
-    read -r rev tag <<<"$release"
-    what="release $tag, on $branch by $pushed_at"
-    if [[ $rev == "$locked" ]]; then
-      echo "$name: up to date ($tag)" >&2
+    read -r rev pushed_at <<<"$found"
+    what="pushed to $branch $pushed_at"
+
+    if ! follows_releases "$name" && [[ $rev == "$locked" ]]; then
+      echo "$label: up to date" >&2
       continue
     fi
-  fi
-  # Never move backwards, e.g. after an urgent update with a cooldown of 0.
-  if ! is_ancestor "$locked" "$rev"; then
-    echo "$name: ${rev:0:9} doesn't descend from ${locked:0:9}, skipping" >&2
-    continue
-  fi
+    # A force push may have removed the commit from the branch since.
+    if ! is_ancestor "$rev" "$branch"; then
+      echo "$label: ${rev:0:9} is no longer on $branch, skipping" >&2
+      continue
+    fi
+    if follows_releases "$name"; then
+      # A release counts once its commit has been on the branch for the
+      # cooldown, i.e. is part of the push found above. GitHub records no
+      # history for tags, so the age of the tag itself can't be checked.
+      release=$(newest_release "$rev")
+      if [[ -z $release ]]; then
+        echo "$label: no release on $branch before the cutoff" >&2
+        continue
+      fi
+      read -r rev tag <<<"$release"
+      what="release $tag, on $branch by $pushed_at"
+      if [[ $rev == "$locked" ]]; then
+        echo "$label: up to date ($tag)" >&2
+        continue
+      fi
+    fi
+    # Never move backwards, e.g. after an urgent update with a cooldown of 0.
+    if ! is_ancestor "$locked" "$rev"; then
+      echo "$label: ${rev:0:9} doesn't descend from ${locked:0:9}, skipping" >&2
+      continue
+    fi
 
-  echo "$name: ${locked:0:9} -> ${rev:0:9} ($what)" >&2
-  changes+=("- $name: [\`${locked:0:9}\` → \`${rev:0:9}\`](https://github.com/$repo/compare/$locked...$rev), $what")
-  if [[ -z ${DRY_RUN:-} ]]; then
-    nix flake lock --override-input "$name" "github:$repo/$rev"
-  fi
+    echo "$label: ${locked:0:9} -> ${rev:0:9} ($what)" >&2
+    changes+=("- $label: [\`${locked:0:9}\` → \`${rev:0:9}\`](https://github.com/$repo/compare/$locked...$rev), $what")
+    if [[ -z ${DRY_RUN:-} ]]; then
+      nix flake lock "./pins/$pin" --override-input "$name" "github:$repo/$rev"
+    fi
+  done
 done
 
 if ((${#changes[@]} == 0)); then

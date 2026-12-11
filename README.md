@@ -6,14 +6,17 @@ Each flake here is pinned to the newest commit that was pushed to its branch **a
 ago**. A compromised or broken commit upstream thereby has a week to be noticed before it reaches
 anything that follows these pins.
 
-| Input                     | Upstream                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `deploy-rs`               | [serokell/deploy-rs](https://github.com/serokell/deploy-rs)                           |
-| `disko`                   | [nix-community/disko](https://github.com/nix-community/disko) (releases)              |
-| `pyproject-build-systems` | [pyproject-nix/build-system-pkgs](https://github.com/pyproject-nix/build-system-pkgs) |
-| `pyproject-nix`           | [pyproject-nix/pyproject.nix](https://github.com/pyproject-nix/pyproject.nix)         |
-| `sops-nix`                | [Mic92/sops-nix](https://github.com/Mic92/sops-nix)                                   |
-| `uv2nix`                  | [pyproject-nix/uv2nix](https://github.com/pyproject-nix/uv2nix)                       |
+Each pin is its own flake in [`pins/`](pins), so a consumer only locks the pins it uses.
+
+| Pin                                 | Upstream                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [`deploy-rs`](pins/deploy-rs)       | [serokell/deploy-rs](https://github.com/serokell/deploy-rs)                                                         |
+| [`diffle`](pins/diffle)             | [moritzwilksch/diffle](https://github.com/moritzwilksch/diffle)                                                     |
+| [`disko`](pins/disko)               | [nix-community/disko](https://github.com/nix-community/disko) (releases)                                            |
+| [`home-manager`](pins/home-manager) | [nix-community/home-manager](https://github.com/nix-community/home-manager) (master, for nixpkgs-unstable)          |
+| [`nix-darwin`](pins/nix-darwin)     | [nix-darwin/nix-darwin](https://github.com/nix-darwin/nix-darwin) (master, for nixpkgs-unstable)                    |
+| [`sops-nix`](pins/sops-nix)         | [Mic92/sops-nix](https://github.com/Mic92/sops-nix)                                                                 |
+| [`uv2nix`](pins/uv2nix)             | [pyproject-nix/uv2nix](https://github.com/pyproject-nix/uv2nix), with `pyproject-nix` and `pyproject-build-systems` |
 
 ## How the cooldown works
 
@@ -29,9 +32,9 @@ anything that follows these pins.
   release tagged on a commit that never reached the branch can't be aged. It is skipped, with a
   warning on the workflow run, and has to be pinned by hand.
 - **Daily.** [`update.yml`](.github/workflows/update.yml) runs `nix run .#update` every morning
-  and commits the new lock file to `main`.
+  and commits the new lock files to `main`.
 - **Urgent updates.** Run the workflow manually with a cooldown of 0, optionally for selected
-  inputs only.
+  pins only.
 
 Locally:
 
@@ -42,36 +45,56 @@ COOLDOWN_DAYS=0 nix run .#update uv2nix
 
 ## Using the pins
 
-Follow the inputs instead of declaring them yourself, and give the pins your own nixpkgs:
+A pin re-exports its flake's outputs. Declare it like the upstream flake, with the pin's `dir`,
+and give it your own nixpkgs:
 
 ```nix
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    pins = {
-      url = "github:ytausch/nix-pins";
+    disko = {
+      url = "github:ytausch/nix-pins?dir=pins/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    uv2nix.follows = "pins/uv2nix";
-    pyproject-nix.follows = "pins/pyproject-nix";
-    pyproject-build-systems.follows = "pins/pyproject-build-systems";
   };
 }
 ```
 
-`nix flake update pins` then picks up whatever has passed the cooldown.
+`nix flake update disko` then picks up whatever has passed the cooldown for disko.
+
+Flakes that have to agree on a shared input are one pin and move together. The pin re-exports its
+main flake; take the others from it:
+
+```nix
+{
+  inputs = {
+    uv2nix = {
+      url = "github:ytausch/nix-pins?dir=pins/uv2nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    pyproject-nix.follows = "uv2nix/pyproject-nix";
+    pyproject-build-systems.follows = "uv2nix/pyproject-build-systems";
+  };
+}
+```
+
+Only the outputs are re-exported, not the source: `inputs.disko.outPath` is the pin's directory in
+this repository. To read files from the upstream source, follow the input inside the pin instead
+(`disko-src.follows = "disko/disko"`).
 
 ## Why nixpkgs isn't here
 
 nixpkgs is a monorepo: a pin covers all packages at once, so a security fix can't be taken
 without every other commit before it. On a stable channel, changes are reviewed backports and
 only reach the channel after Hydra has built them, and a large share of them are security fixes.
-A cooldown would mostly delay those. The `nixpkgs` input here only exists so that the pinned
-flakes share one; consumers replace it with their own.
+A cooldown would mostly delay those. The `nixpkgs` input of each pin only exists so that the
+pinned flakes have one to follow; consumers replace it with their own.
 
 ## Adding a flake
 
-Add it as an input in [`flake.nix`](flake.nix), with `follows` for anything it shares with the
-other pins, and lock it to a commit that has already passed the cooldown (the update app never
-moves a pin backwards). Inputs from GitHub that follow a branch are picked up by the update app
-automatically.
+Add a directory in [`pins/`](pins) with a `flake.nix` like the existing ones: a placeholder
+`nixpkgs`, the flake as an input following it, and its outputs re-exported. Flakes that have to
+share an input go into one pin. Lock it to a commit that has already passed the cooldown (the
+update app never moves a pin backwards), e.g.
+`nix flake lock ./pins/<pin> --override-input <input> github:<owner>/<repo>/<rev>`. Inputs from
+GitHub that follow a branch are picked up by the update app automatically.

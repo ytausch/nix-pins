@@ -8,12 +8,15 @@ anything that follows these pins.
 
 Each pin is its own flake in [`pins/`](pins), so a consumer only locks the pins it uses.
 
-| Pin                           | Upstream                                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| [`deploy-rs`](pins/deploy-rs) | [serokell/deploy-rs](https://github.com/serokell/deploy-rs)                                                         |
-| [`disko`](pins/disko)         | [nix-community/disko](https://github.com/nix-community/disko) (releases)                                            |
-| [`sops-nix`](pins/sops-nix)   | [Mic92/sops-nix](https://github.com/Mic92/sops-nix)                                                                 |
-| [`uv2nix`](pins/uv2nix)       | [pyproject-nix/uv2nix](https://github.com/pyproject-nix/uv2nix), with `pyproject-nix` and `pyproject-build-systems` |
+| Pin                                 | Upstream                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [`deploy-rs`](pins/deploy-rs)       | [serokell/deploy-rs](https://github.com/serokell/deploy-rs)                                                         |
+| [`diffle`](pins/diffle)             | [moritzwilksch/diffle](https://github.com/moritzwilksch/diffle)                                                     |
+| [`disko`](pins/disko)               | [nix-community/disko](https://github.com/nix-community/disko) (releases)                                            |
+| [`home-manager`](pins/home-manager) | [nix-community/home-manager](https://github.com/nix-community/home-manager) (master, for nixpkgs-unstable)          |
+| [`nix-darwin`](pins/nix-darwin)     | [nix-darwin/nix-darwin](https://github.com/nix-darwin/nix-darwin) (master, for nixpkgs-unstable)                    |
+| [`sops-nix`](pins/sops-nix)         | [Mic92/sops-nix](https://github.com/Mic92/sops-nix)                                                                 |
+| [`uv2nix`](pins/uv2nix)             | [pyproject-nix/uv2nix](https://github.com/pyproject-nix/uv2nix), with `pyproject-nix` and `pyproject-build-systems` |
 
 ## How the cooldown works
 

@@ -24,11 +24,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796906465,
-        "narHash": "sha256-1jfXtm5hpdHH/cfacQleQqKhiwtgrywra3bC2K6uFqM=",
+        "lastModified": 1797599945,
+        "narHash": "sha256-S5Z7yT1agP8TUE62K6b1+EawqPCYkMbF4wgl1Vs1HIE=",
         "owner": "moritzwilksch",
         "repo": "diffle",
-        "rev": "2c27e52a92bb1086e97bcb9ed84a138a46815ad4",
+        "rev": "824ab7d1b1ad5407310c4e2536aef2d1dfd70837",
         "type": "github"
       },
       "original": {
